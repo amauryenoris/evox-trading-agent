@@ -11,7 +11,7 @@ and intentional design decisions that aren't visible from filenames alone.
 | Task | Read first |
 |------|-----------|
 | Adding a new signal type | `src/lib/claude-agent.ts` (full setup detection block) |
-| Changing exit logic | `src/lib/claude-agent.ts` (`enforceExitRules`) |
+| Changing exit logic | `src/lib/exit-rules.ts` (`enforceExitRules`) |
 | Adding a DB query | `src/lib/db.ts` (check if function already exists) |
 | Touching indicators | `src/lib/indicators.ts` + `src/lib/types.ts` (`TechnicalIndicators`) |
 | Adding an API route | Check `src/app/api/` for existing patterns |

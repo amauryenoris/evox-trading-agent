@@ -80,7 +80,7 @@ reference confidence thresholds by regime, use language like "prohibits" or "blo
 | File | Description |
 |------|-------------|
 | `config.ts` | **PROTECTED ZONE** — trading parameters (see below) |
-| `claude-agent.ts` | Main agent loop — `runAgentCycle()`, signal detection, exit rules; calls `position-sizing.ts` for the BUY quantity and `prompt-builder.ts` for the prompt |
+| `claude-agent.ts` | Main agent loop — `runAgentCycle()`, signal detection; calls `position-sizing.ts` for the BUY quantity and `prompt-builder.ts` for the prompt |
 | `prompt-builder.ts` | Builds the exact system prompt and per-symbol user prompt sent to Claude (pure; env values passed as an argument) — changes alter analyst input |
 | `position-sizing.ts` | BUY quantity: Kovner formula, regime multipliers, Kalman halving, buying-power and equity caps, confidence factor; `Z_SIZING_OVERRIDE_ENABLED` (false) |
 | `protective-stop.ts` | Profit target, profit-floor and trailing-activation settings and protective-stop calculations (pure) |
@@ -91,6 +91,7 @@ reference confidence thresholds by regime, use language like "prohibits" or "blo
 | `order-execution.ts` | Places live BUY orders, polls and force-cancels them, and retries partial fills — an error can leave an unprotected or orphaned position |
 | `claude-call.ts` | Retries the per-symbol Claude analysis call on 429/529 — a change alters how long and how often a symbol analysis waits |
 | `stop-loss-enforcement.ts` | Closes positions and writes the stop-loss cooldown when price falls through the -5% stop — an error can leave a losing position open or re-enterable |
+| `exit-rules.ts` | Evaluates every exit rule (profit target, stop, time stop, setup exit, trailing), reconciles orphaned positions and closes positions — an error can hold a losing position, sell early or leave a position without a stop |
 | `run-cycle.ts` | Exit-only runner — calls `enforceExitRules()` without entry analysis |
 | `indicators.ts` | Kalman filter, RSI, MACD, Bollinger Bands, ADX, ATR, EMA calculations |
 | `alpaca.ts` | Alpaca API client — orders, positions, bars, quotes, news |
@@ -234,6 +235,7 @@ Execution gates (in order): liquidity (≥ 1M prev day volume) → spread (≤ 1
 | `src/lib/order-execution.ts` | Places live BUY orders, polls and force-cancels them, and retries partial fills — an error can leave an unprotected or orphaned position |
 | `src/lib/claude-call.ts` | Retries the per-symbol Claude analysis call on 429/529 — a change alters how long and how often a symbol analysis waits |
 | `src/lib/stop-loss-enforcement.ts` | Closes positions and writes the stop-loss cooldown when price falls through the -5% stop — an error can leave a losing position open or re-enterable |
+| `src/lib/exit-rules.ts` | Evaluates every exit rule (profit target, stop, time stop, setup exit, trailing), reconciles orphaned positions and closes positions — an error can hold a losing position, sell early or leave a position without a stop |
 | `.env` / `.env.local` | Secrets and broker config |
 | `vercel.json` | Deployment config |
 | Any DB migration | Supabase schema changes |

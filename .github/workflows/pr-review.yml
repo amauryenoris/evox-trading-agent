@@ -87,6 +87,7 @@ jobs:
             "src/lib/order-execution.ts"
             "src/lib/claude-call.ts"
             "src/lib/stop-loss-enforcement.ts"
+            "src/lib/exit-rules.ts"
           )
           CHANGED=$(git diff "origin/${{ github.base_ref }}...HEAD" --name-only 2>/dev/null || true)
           FOUND=""
