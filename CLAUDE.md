@@ -92,6 +92,7 @@ reference confidence thresholds by regime, use language like "prohibits" or "blo
 | `claude-call.ts` | Retries the per-symbol Claude analysis call on 429/529 — a change alters how long and how often a symbol analysis waits |
 | `stop-loss-enforcement.ts` | Closes positions and writes the stop-loss cooldown when price falls through the -5% stop — an error can leave a losing position open or re-enterable |
 | `exit-rules.ts` | Evaluates every exit rule (profit target, stop, time stop, setup exit, trailing), reconciles orphaned positions and closes positions — an error can hold a losing position, sell early or leave a position without a stop |
+| `ghost-close.ts` | Handles positions Alpaca closed on its own (GTC stop or external order): evaluates the trade, clears the context, logs the SELL and writes the re-entry cooldown — an error can leave a stale context or let a stopped-out symbol be bought again |
 | `run-cycle.ts` | Exit-only runner — calls `enforceExitRules()` without entry analysis |
 | `indicators.ts` | Kalman filter, RSI, MACD, Bollinger Bands, ADX, ATR, EMA calculations |
 | `alpaca.ts` | Alpaca API client — orders, positions, bars, quotes, news |
@@ -236,6 +237,7 @@ Execution gates (in order): liquidity (≥ 1M prev day volume) → spread (≤ 1
 | `src/lib/claude-call.ts` | Retries the per-symbol Claude analysis call on 429/529 — a change alters how long and how often a symbol analysis waits |
 | `src/lib/stop-loss-enforcement.ts` | Closes positions and writes the stop-loss cooldown when price falls through the -5% stop — an error can leave a losing position open or re-enterable |
 | `src/lib/exit-rules.ts` | Evaluates every exit rule (profit target, stop, time stop, setup exit, trailing), reconciles orphaned positions and closes positions — an error can hold a losing position, sell early or leave a position without a stop |
+| `src/lib/ghost-close.ts` | Handles positions Alpaca closed on its own (GTC stop or external order): evaluates the trade, clears the context, logs the SELL and writes the re-entry cooldown — an error can leave a stale context or let a stopped-out symbol be bought again |
 | `.env` / `.env.local` | Secrets and broker config |
 | `vercel.json` | Deployment config |
 | Any DB migration | Supabase schema changes |
