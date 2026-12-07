@@ -26,6 +26,7 @@ import { callClaudeWithRetry } from './claude-call'
 import { enforceStopLosses } from './stop-loss-enforcement'
 import { enforceExitRules } from './exit-rules'
 import { processClosedPositions } from './ghost-close'
+import { persistExitReasonCooldowns } from './exit-cooldown-persistence'
 import { appendAgentLogEntries } from './agent-log'
 import {
   detectClosedPositions,
@@ -36,7 +37,6 @@ import { getAllOpenPositionContexts, getTodayBuyExecutions, insertSelectionFailu
 import { computeBuyQuantity } from './position-sizing'
 import { SYSTEM_PROMPT, buildEnrichedPrompt } from './prompt-builder'
 import { evaluateSma5EntryGate, buildTrend3DayAboveSma5Reason } from './sma5-exit'
-import { computeCooldownUntil } from './exit-cooldown'
 import { createEarningsCycleContext, buildEarningsBlockEntry } from './earnings-gate-context'
 import { buildEarningsBlockReason } from './earnings-window'
 import { isNewPositionAllowed } from './risk-manager'
@@ -51,7 +51,7 @@ import {
 } from './watchlist-monitor'
 import { getActiveNearMissForSymbol } from './db'
 import { buildPatternIds, type LearningSnapshot } from './learning-context'
-import { upsertSymbolCooldown, getActiveCooldowns, cleanExpiredCooldowns } from './db-cooldowns'
+import { getActiveCooldowns, cleanExpiredCooldowns } from './db-cooldowns'
 import type {
   AgentDecision,
   AgentLogEntry,
@@ -325,34 +325,7 @@ export async function runAgentCycle(): Promise<AgentCycleResult> {
 
   // Write persistent cooldowns — Fase 2b
   // Dates hoisted earlier in the cycle (see cooldownDates) — reused here, not recomputed
-  try {
-    if (cooldownDates !== null) {
-      const { endOfTradingDay, nextTradingDay1, nextTradingDay3 } = cooldownDates
-      await Promise.all(
-        [...exitReasons.entries()].map(async ([symbol, reason]) => {
-          const cooldownUntil = computeCooldownUntil(
-            reason,
-            endOfTradingDay,
-            nextTradingDay1,
-            nextTradingDay3
-          )
-          if (cooldownUntil !== null) {
-            await upsertSymbolCooldown(symbol, reason, cooldownUntil)
-            console.log(
-              `[COOLDOWN_PERSIST] symbol=${symbol}` +
-              ` reason=${reason}` +
-              ` until=${cooldownUntil.toISOString()}` +
-              ` source=enforceExitRules`
-            )
-          }
-        })
-      )
-    } else {
-      console.error('[COOLDOWN_PERSIST_ERROR] skipped — cooldown dates unavailable this cycle')
-    }
-  } catch (err) {
-    console.error('[COOLDOWN_PERSIST_ERROR] cooldown-persistence block failed:', err)
-  }
+  await persistExitReasonCooldowns({ cooldownDates, exitReasons })
 
   // 5. Evaluate closed positions (learning loop)
   const evaluations: TradeEvaluation[] = []

@@ -84,7 +84,7 @@ reference confidence thresholds by regime, use language like "prohibits" or "blo
 | `prompt-builder.ts` | Builds the exact system prompt and per-symbol user prompt sent to Claude (pure; env values passed as an argument) — changes alter analyst input |
 | `position-sizing.ts` | BUY quantity: Kovner formula, regime multipliers, Kalman halving, buying-power and equity caps, confidence factor; `Z_SIZING_OVERRIDE_ENABLED` (false) |
 | `protective-stop.ts` | Profit target, profit-floor and trailing-activation settings and protective-stop calculations (pure) |
-| `exit-cooldown.ts` | Trading-day count, exit-reason mapping and cooldown date rules (pure helpers used by `claude-agent.ts`) |
+| `exit-cooldown.ts` | Trading-day count, exit-reason mapping and cooldown date rules (pure helpers used by the exit and cooldown modules) |
 | `execution-gates.ts` | Liquidity and trading-hours gate helpers (pure; clock and `Intl` are global) |
 | `signal-rotation.ts` | Legacy signal classifier (RANGING/TRENDING criteria) and position-rotation chooser — used only for the `[SIGNAL]` log and the rotation trigger, NOT the live setup detection |
 | `protective-orders.ts` | Protective stop replacement, profit-floor application and stop-submit retries used by `enforceExitRules` |
@@ -93,6 +93,7 @@ reference confidence thresholds by regime, use language like "prohibits" or "blo
 | `stop-loss-enforcement.ts` | Closes positions and writes the stop-loss cooldown when price falls through the -5% stop — an error can leave a losing position open or re-enterable |
 | `exit-rules.ts` | Evaluates every exit rule (profit target, stop, time stop, setup exit, trailing), reconciles orphaned positions and closes positions — an error can hold a losing position, sell early or leave a position without a stop |
 | `ghost-close.ts` | Handles positions Alpaca closed on its own (GTC stop or external order): evaluates the trade, clears the context, logs the SELL and writes the re-entry cooldown — an error can leave a stale context or let a stopped-out symbol be bought again |
+| `exit-cooldown-persistence.ts` | Writes the re-entry cooldown for every position the exit rules closed — an error can let a just-sold symbol be bought again |
 | `run-cycle.ts` | Exit-only runner — calls `enforceExitRules()` without entry analysis |
 | `indicators.ts` | Kalman filter, RSI, MACD, Bollinger Bands, ADX, ATR, EMA calculations |
 | `alpaca.ts` | Alpaca API client — orders, positions, bars, quotes, news |
@@ -238,6 +239,7 @@ Execution gates (in order): liquidity (≥ 1M prev day volume) → spread (≤ 1
 | `src/lib/stop-loss-enforcement.ts` | Closes positions and writes the stop-loss cooldown when price falls through the -5% stop — an error can leave a losing position open or re-enterable |
 | `src/lib/exit-rules.ts` | Evaluates every exit rule (profit target, stop, time stop, setup exit, trailing), reconciles orphaned positions and closes positions — an error can hold a losing position, sell early or leave a position without a stop |
 | `src/lib/ghost-close.ts` | Handles positions Alpaca closed on its own (GTC stop or external order): evaluates the trade, clears the context, logs the SELL and writes the re-entry cooldown — an error can leave a stale context or let a stopped-out symbol be bought again |
+| `src/lib/exit-cooldown-persistence.ts` | Writes the re-entry cooldown for every position the exit rules closed — an error can let a just-sold symbol be bought again |
 | `.env` / `.env.local` | Secrets and broker config |
 | `vercel.json` | Deployment config |
 | Any DB migration | Supabase schema changes |
