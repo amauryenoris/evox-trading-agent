@@ -2,6 +2,8 @@ import { getAccount, getPositions, getBars, getClock } from './alpaca'
 import { calculateAllIndicators } from './indicators'
 import { getOpenPositionContexts } from './db'
 import { enforceExitRules } from './claude-agent'
+import { computeCooldownDates } from './cooldown-dates'
+import { persistExitReasonCooldowns } from './exit-cooldown-persistence'
 import type { TechnicalIndicators } from './types'
 
 export async function runExitOnly(): Promise<void> {
@@ -35,7 +37,12 @@ export async function runExitOnly(): Promise<void> {
 
   const openContexts = await getOpenPositionContexts()
 
-  const { decisions: _exitDecisions } = await enforceExitRules(positions, indicatorsCache, openContexts, account)
+  const { exitReasons } = await enforceExitRules(positions, indicatorsCache, openContexts, account)
+
+  if (exitReasons.size > 0) {
+    const cooldownDates = await computeCooldownDates()
+    await persistExitReasonCooldowns({ cooldownDates, exitReasons })
+  }
 
   console.log('[EXIT-ONLY] Complete')
 }

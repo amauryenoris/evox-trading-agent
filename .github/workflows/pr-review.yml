@@ -90,6 +90,7 @@ jobs:
             "src/lib/exit-rules.ts"
             "src/lib/ghost-close.ts"
             "src/lib/exit-cooldown-persistence.ts"
+            "src/lib/cooldown-dates.ts"
           )
           CHANGED=$(git diff "origin/${{ github.base_ref }}...HEAD" --name-only 2>/dev/null || true)
           FOUND=""
