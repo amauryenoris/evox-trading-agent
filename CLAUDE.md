@@ -95,6 +95,7 @@ reference confidence thresholds by regime, use language like "prohibits" or "blo
 | `ghost-close.ts` | Handles positions Alpaca closed on its own (GTC stop or external order): evaluates the trade, clears the context, logs the SELL and writes the re-entry cooldown — an error can leave a stale context or let a stopped-out symbol be bought again |
 | `exit-cooldown-persistence.ts` | Writes the re-entry cooldown for every position the exit rules closed — an error can let a just-sold symbol be bought again |
 | `cooldown-dates.ts` | Computes the three re-entry cooldown end dates (end of trading day, next trading day, third trading day) and returns null if the calendar fails — an error can let a just-sold symbol be bought again |
+| `cooldown-restore.ts` | Builds the in-memory and restored re-entry cooldown sets that entry analysis skips, from this cycle's exit reasons and the persisted rows — an error can let a just-sold symbol be bought again |
 | `run-cycle.ts` | Exit-only runner — calls `enforceExitRules()` without entry analysis, then persists the re-entry cooldowns for the positions it closed |
 | `indicators.ts` | Kalman filter, RSI, MACD, Bollinger Bands, ADX, ATR, EMA calculations |
 | `alpaca.ts` | Alpaca API client — orders, positions, bars, quotes, news |
@@ -242,6 +243,7 @@ Execution gates (in order): liquidity (≥ 1M prev day volume) → spread (≤ 1
 | `src/lib/ghost-close.ts` | Handles positions Alpaca closed on its own (GTC stop or external order): evaluates the trade, clears the context, logs the SELL and writes the re-entry cooldown — an error can leave a stale context or let a stopped-out symbol be bought again |
 | `src/lib/exit-cooldown-persistence.ts` | Writes the re-entry cooldown for every position the exit rules closed — an error can let a just-sold symbol be bought again |
 | `src/lib/cooldown-dates.ts` | Computes the three re-entry cooldown end dates (end of trading day, next trading day, third trading day) and returns null if the calendar fails — an error can let a just-sold symbol be bought again |
+| `src/lib/cooldown-restore.ts` | Builds the in-memory and restored re-entry cooldown sets that entry analysis skips, from this cycle's exit reasons and the persisted rows — an error can let a just-sold symbol be bought again |
 | `.env` / `.env.local` | Secrets and broker config |
 | `vercel.json` | Deployment config |
 | Any DB migration | Supabase schema changes |
