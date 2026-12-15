@@ -40,7 +40,7 @@ describe('runExitOnly — exit-reason cooldowns', () => {
     vi.useFakeTimers()
     vi.setSystemTime(NOW)
     mockExitRules.mockReset()
-    mockUpsert.mockReset().mockResolvedValue(undefined)
+    mockUpsert.mockReset().mockResolvedValue(true)
     mockNextTradingDay.mockReset()
     mockNextTradingDay.mockImplementation(async (_from: Date, days: number) =>
       days === 1 ? NEXT_DAY_1 : NEXT_DAY_3
@@ -70,6 +70,20 @@ describe('runExitOnly — exit-reason cooldowns', () => {
       `[COOLDOWN_PERSIST] symbol=BBB reason=TRAILING_STOP until=${NEXT_DAY_1.toISOString()} source=enforceExitRules`
     )
     expect(errorSpy).not.toHaveBeenCalled()
+  })
+
+  it('logs the failure line, not the success line, and still completes when a cooldown write returns false', async () => {
+    mockUpsert.mockResolvedValue(false)
+    sweepCloses(['AAA', 'Z_SCORE_EXIT'], ['BBB', 'TRAILING_STOP'])
+
+    await runExitOnly()
+
+    expect(errorSpy.mock.calls).toEqual([
+      ['[COOLDOWN_PERSIST_FAILED] AAA Z_SCORE_EXIT'],
+      ['[COOLDOWN_PERSIST_FAILED] BBB TRAILING_STOP'],
+    ])
+    expect(logged().some((line: unknown) => String(line).startsWith('[COOLDOWN_PERSIST]'))).toBe(false)
+    expect(logged()).toContain(COMPLETE)
   })
 
   it('writes nothing for TIME_STOP and UNKNOWN', async () => {
@@ -109,7 +123,7 @@ describe('runExitOnly — exit-reason cooldowns', () => {
 
   it('does not complete until the cooldown write has finished', async () => {
     let finishWrite = () => {}
-    mockUpsert.mockReturnValue(new Promise<void>((resolve) => { finishWrite = () => resolve() }))
+    mockUpsert.mockReturnValue(new Promise<boolean>((resolve) => { finishWrite = () => resolve(true) }))
     sweepCloses(['AAA', 'Z_SCORE_EXIT'])
 
     const run = runExitOnly()

@@ -21,7 +21,11 @@ export async function persistExitReasonCooldowns({
             nextTradingDay3
           )
           if (cooldownUntil !== null) {
-            await upsertSymbolCooldown(symbol, reason, cooldownUntil)
+            const isPersisted = await upsertSymbolCooldown(symbol, reason, cooldownUntil)
+            if (!isPersisted) {
+              console.error(`[COOLDOWN_PERSIST_FAILED] ${symbol} ${reason}`)
+              return
+            }
             console.log(
               `[COOLDOWN_PERSIST] symbol=${symbol}` +
               ` reason=${reason}` +

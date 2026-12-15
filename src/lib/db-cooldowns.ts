@@ -11,7 +11,7 @@ export async function upsertSymbolCooldown(
   symbol: string,
   exitReason: string,
   cooldownUntil: Date
-): Promise<void> {
+): Promise<boolean> {
   const db = getClient()
   const { error } = await db.rpc('upsert_symbol_cooldown', {
     p_symbol:         symbol,
@@ -20,7 +20,9 @@ export async function upsertSymbolCooldown(
   })
   if (error) {
     console.error(`[COOLDOWN_WRITE_ERROR] symbol=${symbol}`, error.message)
+    return false
   }
+  return true
 }
 
 export async function getActiveCooldowns(): Promise<

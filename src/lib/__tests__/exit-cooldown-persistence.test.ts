@@ -19,9 +19,13 @@ function persisted(symbol: string, reason: ExitReason, until: Date): string {
   return `[COOLDOWN_PERSIST] symbol=${symbol} reason=${reason} until=${until.toISOString()} source=enforceExitRules`
 }
 
+function writeFailed(symbol: string, reason: ExitReason): string {
+  return `[COOLDOWN_PERSIST_FAILED] ${symbol} ${reason}`
+}
+
 function deferred() {
   let resolve!: () => void
-  const promise = new Promise<void>((done) => { resolve = () => done() })
+  const promise = new Promise<boolean>((done) => { resolve = () => done(true) })
   return { promise, resolve }
 }
 
@@ -32,7 +36,7 @@ describe('persistExitReasonCooldowns', () => {
 
   beforeEach(() => {
     mocks.upsertSymbolCooldown.mockReset()
-    mocks.upsertSymbolCooldown.mockResolvedValue(undefined)
+    mocks.upsertSymbolCooldown.mockResolvedValue(true)
     log = vi.spyOn(console, 'log').mockImplementation(() => {})
     warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     error = vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -165,5 +169,42 @@ describe('persistExitReasonCooldowns', () => {
 
     expect(exitReasons.size).toBe(2)
     expect([...exitReasons]).toEqual(entries)
+  })
+
+  it('case 12: logs the success line only for a write that returned true and a failure line for one that returned false', async () => {
+    // Arrange
+    mocks.upsertSymbolCooldown.mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+
+    // Act
+    await run([['AAA', 'STOP_LOSS'], ['BBB', 'TRAILING_STOP']])
+
+    // Assert
+    expect(log.mock.calls).toEqual([[persisted('AAA', 'STOP_LOSS', DAY_3)]])
+    expect(error.mock.calls).toEqual([[writeFailed('BBB', 'TRAILING_STOP')]])
+  })
+
+  it('case 13: a write that returned false does not stop the others', async () => {
+    // Arrange
+    mocks.upsertSymbolCooldown.mockResolvedValueOnce(false)
+
+    // Act
+    await run([['AAA', 'STOP_LOSS'], ['BBB', 'PROFIT_TARGET'], ['CCC', 'TRAILING_STOP']])
+
+    // Assert
+    expect(mocks.upsertSymbolCooldown).toHaveBeenCalledTimes(3)
+    expect(log.mock.calls).toEqual([[persisted('BBB', 'PROFIT_TARGET', END_OF_DAY)], [persisted('CCC', 'TRAILING_STOP', DAY_1)]])
+    expect(error.mock.calls).toEqual([[writeFailed('AAA', 'STOP_LOSS')]])
+  })
+
+  it('case 14: when every write returns false there is no success line and no block error', async () => {
+    // Arrange
+    mocks.upsertSymbolCooldown.mockResolvedValue(false)
+
+    // Act
+    await expect(run([['AAA', 'STOP_LOSS'], ['BBB', 'TRAILING_STOP']])).resolves.toBeUndefined()
+
+    // Assert
+    expect(log).not.toHaveBeenCalled()
+    expect(error.mock.calls).toEqual([[writeFailed('AAA', 'STOP_LOSS')], [writeFailed('BBB', 'TRAILING_STOP')]])
   })
 })

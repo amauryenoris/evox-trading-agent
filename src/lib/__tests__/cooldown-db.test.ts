@@ -39,7 +39,12 @@ describe('upsertSymbolCooldown', () => {
     })
   })
 
-  it('logs [COOLDOWN_WRITE_ERROR] and does not throw on DB error', async () => {
+  it('returns true when the RPC returns no error', async () => {
+    // Act + Assert
+    await expect(upsertSymbolCooldown('AAPL', 'STOP_LOSS', new Date())).resolves.toBe(true)
+  })
+
+  it('logs [COOLDOWN_WRITE_ERROR], does not throw and returns false on DB error', async () => {
     // Arrange
     mockRpc.mockResolvedValue(err)
     const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -47,7 +52,7 @@ describe('upsertSymbolCooldown', () => {
     // Act + Assert (no throw)
     await expect(
       upsertSymbolCooldown('TSLA', 'PROFIT_TARGET', new Date())
-    ).resolves.toBeUndefined()
+    ).resolves.toBe(false)
 
     expect(consoleSpy).toHaveBeenCalledWith(
       expect.stringContaining('[COOLDOWN_WRITE_ERROR]'),
