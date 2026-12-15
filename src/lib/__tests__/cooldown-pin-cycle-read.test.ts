@@ -50,7 +50,7 @@ function arrangeEntrySetup(): void {
   })
 }
 
-describe('PIN: what the cycle does with the cooldown read (F8; A3 will change the failure case)', () => {
+describe('what the cycle does with the cooldown read (F8; the failure case was flipped to fail closed by A3)', () => {
   beforeEach(() => {
     mockFrom.mockReset()
     mockSelect.mockReset()
@@ -58,17 +58,17 @@ describe('PIN: what the cycle does with the cooldown read (F8; A3 will change th
     mockLimit.mockReset()
   })
 
-  // Current behavior; A3 will change this to fail closed.
-  it('PIN: when the cooldown read fails, a symbol with an active cooldown in the database is still analysed and bought', async () => {
+  // Flipped by A3: this was a PIN of the fail-open behavior (the symbol was analysed and bought).
+  it('A3: when the cooldown read fails, a symbol with an active cooldown in the database is not analysed and no order is sent', async () => {
     scriptCooldownRead({ data: null, error: { message: READ_FAILURE } })
     arrangeEntrySetup()
 
     await pump(runAgentCycle())
 
     expect(mockLimit).toHaveBeenCalledTimes(EXPECTED_READS)
-    expect(console.error).toHaveBeenCalledWith('[COOLDOWN_READ_ERROR]', READ_FAILURE)
-    expect(reachedAnalysis()).toBe(true)
-    expect(reachedBuy()).toBe(true)
+    expect(console.error).toHaveBeenCalledWith(`[COOLDOWN_READ_FAILED] entries blocked this cycle: symbol_cooldowns read failed: ${READ_FAILURE}`)
+    expect(reachedAnalysis()).toBe(false)
+    expect(reachedBuy()).toBe(false)
   })
 
   it('PIN: when the cooldown read returns the row, the same symbol is skipped before analysis and no order is sent', async () => {

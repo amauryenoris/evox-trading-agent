@@ -248,6 +248,7 @@ function makeCooldowns({ s, rec }: Ctx) {
   return {
     upsertSymbolCooldown: async (symbol: string, reason: string, until: Date) => { rec('cooldown.upsert', { symbol, reason, until: until.toISOString() }) },
     getActiveCooldowns: async () => { rec('cooldown.getActive'); return s.cfg.activeCooldowns },
+    getActiveCooldownsStrict: async () => { rec('cooldown.getActive'); return s.cfg.activeCooldowns },
     cleanExpiredCooldowns: async () => { rec('cooldown.cleanExpired') },
   }
 }

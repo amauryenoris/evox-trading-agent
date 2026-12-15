@@ -51,7 +51,7 @@ import {
 } from './watchlist-monitor'
 import { getActiveNearMissForSymbol } from './db'
 import { buildPatternIds, type LearningSnapshot } from './learning-context'
-import { getActiveCooldowns, cleanExpiredCooldowns } from './db-cooldowns'
+import { getActiveCooldownsStrict, cleanExpiredCooldowns } from './db-cooldowns'
 import type {
   AgentDecision,
   AgentLogEntry,
@@ -345,9 +345,20 @@ export async function runAgentCycle(): Promise<AgentCycleResult> {
 
   // Hoisted once per cycle — prevents the ghost-close STOP_LOSS write below from
   // overwriting a symbol's already-correct cooldown from an earlier exit reason
-  const existingCooldowns = new Map(
-    (await getActiveCooldowns()).map((row) => [row.symbol, row.exit_reason])
-  )
+  // A failed read leaves the map empty (as before) and blocks new entries for this cycle.
+  let isCooldownReadFailed = false
+  const failCooldownRead = (err: unknown): void => {
+    isCooldownReadFailed = true
+    console.error(`[COOLDOWN_READ_FAILED] entries blocked this cycle: ${err instanceof Error ? err.message : String(err)}`)
+  }
+  let existingCooldowns = new Map<string, string>()
+  try {
+    existingCooldowns = new Map(
+      (await getActiveCooldownsStrict()).map((row) => [row.symbol, row.exit_reason])
+    )
+  } catch (err) {
+    failCooldownRead(err)
+  }
 
   await processClosedPositions({ closedContexts, existingCooldowns, cooldownDates, account, positions, timestamp, evaluations })
 
@@ -414,7 +425,12 @@ export async function runAgentCycle(): Promise<AgentCycleResult> {
   const inMemoryCooldownCount = cooldownSymbols.size
   let restoredCount = 0
 
-  const persistentCooldowns = await getActiveCooldowns()
+  let persistentCooldowns: Awaited<ReturnType<typeof getActiveCooldownsStrict>> = []
+  try {
+    persistentCooldowns = await getActiveCooldownsStrict()
+  } catch (err) {
+    failCooldownRead(err)
+  }
   for (const row of persistentCooldowns) {
     if (cooldownSymbols.has(row.symbol)) {
       console.log(
@@ -458,6 +474,11 @@ export async function runAgentCycle(): Promise<AgentCycleResult> {
 
     if (openPositionSymbols.has(symbol)) {
       console.log(`[AGENT] ${symbol} skipped — open position, handled by enforceExitRules`)
+      continue
+    }
+
+    if (isCooldownReadFailed) {
+      console.log(`[AGENT] ${symbol} skipped — cooldown read failed`)
       continue
     }
 

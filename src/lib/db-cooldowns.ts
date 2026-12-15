@@ -43,6 +43,23 @@ export async function getActiveCooldowns(): Promise<
   return data ?? []
 }
 
+export async function getActiveCooldownsStrict(): Promise<
+  Array<{
+    symbol: string
+    exit_reason: string
+    cooldown_until: string
+  }>
+> {
+  const db = getClient()
+  const { data, error } = await db
+    .from('symbol_cooldowns')
+    .select('symbol, exit_reason, cooldown_until')
+    .gt('cooldown_until', new Date().toISOString())
+    .limit(100)
+  if (error) throw new Error(`symbol_cooldowns read failed: ${error.message}`)
+  return data ?? []
+}
+
 export async function cleanExpiredCooldowns(): Promise<void> {
   const db = getClient()
   const { error } = await db
