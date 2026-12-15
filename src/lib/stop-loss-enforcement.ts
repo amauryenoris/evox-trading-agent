@@ -29,13 +29,17 @@ export async function enforceStopLosses(positions: AlpacaPosition[], nextTrading
       try {
         await closePosition(ctx.symbol)
         if (nextTradingDay3 !== null) {
-          await upsertSymbolCooldown(ctx.symbol, 'STOP_LOSS', nextTradingDay3)
-          console.log(
-            `[COOLDOWN_PERSIST] symbol=${ctx.symbol}` +
-            ` reason=STOP_LOSS` +
-            ` until=${nextTradingDay3.toISOString()}` +
-            ` source=enforceStopLosses`
-          )
+          const isPersisted = await upsertSymbolCooldown(ctx.symbol, 'STOP_LOSS', nextTradingDay3)
+          if (isPersisted === true) {
+            console.log(
+              `[COOLDOWN_PERSIST] symbol=${ctx.symbol}` +
+              ` reason=STOP_LOSS` +
+              ` until=${nextTradingDay3.toISOString()}` +
+              ` source=enforceStopLosses`
+            )
+          } else {
+            console.error(`[COOLDOWN_PERSIST_FAILED] ${ctx.symbol} STOP_LOSS`)
+          }
         }
       } catch (err) {
         console.error(`[enforceStopLosses] Failed to close ${ctx.symbol}:`, err)

@@ -31,7 +31,7 @@ describe('enforceStopLosses', () => {
     vi.stubEnv('STOP_LOSS_PCT', '0.05')
     getAllOpenPositionContexts.mockResolvedValue([{ symbol: SYMBOL, buyPrice: BUY_PRICE }])
     closePosition.mockResolvedValue(undefined)
-    upsertSymbolCooldown.mockResolvedValue(undefined)
+    upsertSymbolCooldown.mockResolvedValue(true)
     warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     log = vi.spyOn(console, 'log').mockImplementation(() => {})
     error = vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -198,5 +198,49 @@ describe('enforceStopLosses', () => {
     // Assert
     expect(JSON.stringify(positions)).toBe(snapshot)
     expect(positions).toHaveLength(1)
+  })
+
+  it('a write that returns true logs [COOLDOWN_PERSIST] and no failure line', async () => {
+    // Arrange
+    upsertSymbolCooldown.mockResolvedValue(true)
+
+    // Act
+    await enforceStopLosses(positionAt(94), COOLDOWN_UNTIL)
+
+    // Assert
+    expect(log).toHaveBeenCalledExactlyOnceWith('[COOLDOWN_PERSIST] symbol=HLD reason=STOP_LOSS until=2026-11-09T00:00:00.000Z source=enforceStopLosses')
+    expect(error).not.toHaveBeenCalled()
+  })
+
+  it('a write that returns false logs [COOLDOWN_PERSIST_FAILED] with console.error and no success line, after the position is closed', async () => {
+    // Arrange
+    upsertSymbolCooldown.mockResolvedValue(false)
+
+    // Act
+    await expect(enforceStopLosses(positionAt(94), COOLDOWN_UNTIL)).resolves.toBeUndefined()
+
+    // Assert
+    expect(closePosition).toHaveBeenCalledExactlyOnceWith(SYMBOL)
+    expect(error).toHaveBeenCalledExactlyOnceWith('[COOLDOWN_PERSIST_FAILED] HLD STOP_LOSS')
+    expect(log).not.toHaveBeenCalled()
+    expect(closePosition.mock.invocationCallOrder[0]).toBeLessThan(error.mock.invocationCallOrder[0])
+  })
+
+  it('a false write for the first position does not stop the next one', async () => {
+    // Arrange
+    getAllOpenPositionContexts.mockResolvedValue([
+      { symbol: 'AAA', buyPrice: BUY_PRICE },
+      { symbol: 'BBB', buyPrice: BUY_PRICE },
+    ])
+    upsertSymbolCooldown.mockResolvedValueOnce(false).mockResolvedValueOnce(true)
+    const positions = [...positionAt(94, 'AAA'), ...positionAt(94, 'BBB')]
+
+    // Act
+    await enforceStopLosses(positions, COOLDOWN_UNTIL)
+
+    // Assert
+    expect(closePosition.mock.calls).toEqual([['AAA'], ['BBB']])
+    expect(error).toHaveBeenCalledExactlyOnceWith('[COOLDOWN_PERSIST_FAILED] AAA STOP_LOSS')
+    expect(log).toHaveBeenCalledExactlyOnceWith('[COOLDOWN_PERSIST] symbol=BBB reason=STOP_LOSS until=2026-11-09T00:00:00.000Z source=enforceStopLosses')
   })
 })

@@ -98,7 +98,7 @@ describe('processClosedPositions', () => {
     mocks.removeOpenPositionContext.mockResolvedValue(undefined)
     mocks.getTradingDaysOpen.mockReturnValue(2)
     mocks.insertAgentLogEntry.mockResolvedValue(undefined)
-    mocks.upsertSymbolCooldown.mockResolvedValue(undefined)
+    mocks.upsertSymbolCooldown.mockResolvedValue(true)
     log = vi.spyOn(console, 'log').mockImplementation(() => {})
     warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     error = vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -329,5 +329,119 @@ describe('processClosedPositions', () => {
     expect(evaluations).toBe(received)
     expect(received.map((e) => e.symbol)).toEqual(['AAA', 'BBB'])
     expect(error).not.toHaveBeenCalled()
+  })
+
+  describe('the cooldown write result decides which line is logged', () => {
+    const persistLines = () => log.mock.calls.map((call: unknown[]) => String(call[0])).filter((line: string) => line.startsWith('[COOLDOWN_PERSIST]'))
+
+    it('a STOP_LOSS write that returns true logs [COOLDOWN_PERSIST] and no failure line', async () => {
+      // Arrange
+      mocks.upsertSymbolCooldown.mockResolvedValue(true)
+
+      // Act
+      await run([makeCtx('AAA')])
+
+      // Assert
+      expect(persistLines()).toEqual([
+        '[COOLDOWN_PERSIST] symbol=AAA reason=STOP_LOSS until=2026-11-27T00:00:00.000Z source=ghost_close',
+      ])
+      expect(error).not.toHaveBeenCalled()
+    })
+
+    it('a STOP_LOSS write that returns false logs [COOLDOWN_PERSIST_FAILED] with console.error and no success line', async () => {
+      // Arrange
+      mocks.upsertSymbolCooldown.mockResolvedValue(false)
+
+      // Act
+      await run([makeCtx('AAA')])
+
+      // Assert
+      expect(error).toHaveBeenCalledExactlyOnceWith('[COOLDOWN_PERSIST_FAILED] AAA STOP_LOSS')
+      expect(persistLines()).toEqual([])
+      expect(log.mock.calls.map((call: unknown[]) => String(call[0])).some((line: string) => line.includes('COOLDOWN_PERSIST_FAILED'))).toBe(false)
+    })
+
+    it('a false STOP_LOSS write still completes the close: evaluation, context removal and the SELL log ran', async () => {
+      // Arrange
+      mocks.upsertSymbolCooldown.mockResolvedValue(false)
+
+      // Act
+      await run([makeCtx('AAA')])
+
+      // Assert
+      expect(mocks.evaluateClosedTrade).toHaveBeenCalledTimes(1)
+      expect(mocks.removeOpenPositionContext).toHaveBeenCalledExactlyOnceWith('AAA')
+      expect(mocks.insertAgentLogEntry).toHaveBeenCalledTimes(1)
+      expect(evaluations.map((e) => e.symbol)).toEqual(['AAA'])
+    })
+
+    it('a false STOP_LOSS write for the first symbol does not stop the second one', async () => {
+      // Arrange
+      mocks.upsertSymbolCooldown.mockResolvedValueOnce(false).mockResolvedValueOnce(true)
+
+      // Act
+      await run([makeCtx('AAA'), makeCtx('BBB')])
+
+      // Assert
+      expect(mocks.upsertSymbolCooldown.mock.calls).toEqual([['AAA', 'STOP_LOSS', DAY_3], ['BBB', 'STOP_LOSS', DAY_3]])
+      expect(error).toHaveBeenCalledExactlyOnceWith('[COOLDOWN_PERSIST_FAILED] AAA STOP_LOSS')
+      expect(persistLines()).toEqual([
+        '[COOLDOWN_PERSIST] symbol=BBB reason=STOP_LOSS until=2026-11-27T00:00:00.000Z source=ghost_close',
+      ])
+      expect(evaluations.map((e) => e.symbol)).toEqual(['AAA', 'BBB'])
+    })
+
+    it.each([
+      ['TRAILING_STOP', 'trail-1', 'trail-1', true],
+      ['GHOST_CLOSE_PROFIT', 'other-sell', 'trail-1', false],
+    ])('a profit write for %s that returns true logs [COOLDOWN_PERSIST] and no failure line', async (reason, sellId, trailingId, isConfirmed) => {
+      // Arrange
+      mocks.getLatestSellOrder.mockResolvedValue(sellAt('110', sellId))
+      mocks.upsertSymbolCooldown.mockResolvedValue(true)
+
+      // Act
+      await run([makeCtx('AAA', { trailingStopOrderId: trailingId })])
+
+      // Assert
+      const until = isConfirmed ? '2026-11-25T00:00:00.000Z' : '2026-11-24T21:00:00.000Z'
+      expect(persistLines()).toEqual([
+        `[COOLDOWN_PERSIST] symbol=AAA reason=${reason} until=${until} source=ghost_close_profit confirmed=${isConfirmed}`,
+      ])
+      expect(error).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['TRAILING_STOP', 'trail-1', 'trail-1'],
+      ['GHOST_CLOSE_PROFIT', 'other-sell', 'trail-1'],
+    ])('a profit write for %s that returns false logs [COOLDOWN_PERSIST_FAILED] with console.error and no success line', async (reason, sellId, trailingId) => {
+      // Arrange
+      mocks.getLatestSellOrder.mockResolvedValue(sellAt('110', sellId))
+      mocks.upsertSymbolCooldown.mockResolvedValue(false)
+
+      // Act
+      await run([makeCtx('AAA', { trailingStopOrderId: trailingId })])
+
+      // Assert
+      expect(error).toHaveBeenCalledExactlyOnceWith(`[COOLDOWN_PERSIST_FAILED] AAA ${reason}`)
+      expect(persistLines()).toEqual([])
+      expect(mocks.removeOpenPositionContext).toHaveBeenCalledExactlyOnceWith('AAA')
+      expect(mocks.insertAgentLogEntry).toHaveBeenCalledTimes(1)
+    })
+
+    it('a false profit write for the first symbol does not stop the second one', async () => {
+      // Arrange
+      mocks.getLatestSellOrder.mockResolvedValue(sellAt('110'))
+      mocks.upsertSymbolCooldown.mockResolvedValueOnce(false).mockResolvedValueOnce(true)
+
+      // Act
+      await run([makeCtx('AAA'), makeCtx('BBB')])
+
+      // Assert
+      expect(mocks.upsertSymbolCooldown).toHaveBeenCalledTimes(2)
+      expect(error).toHaveBeenCalledExactlyOnceWith('[COOLDOWN_PERSIST_FAILED] AAA GHOST_CLOSE_PROFIT')
+      expect(persistLines()).toEqual([
+        '[COOLDOWN_PERSIST] symbol=BBB reason=GHOST_CLOSE_PROFIT until=2026-11-24T21:00:00.000Z source=ghost_close_profit confirmed=false',
+      ])
+    })
   })
 })
